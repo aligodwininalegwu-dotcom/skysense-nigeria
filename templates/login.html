@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}Administrator login{% endblock %}
+{% block content %}
+<form class="login glass card reveal" method="post" action="{{ url_for('web.login') }}">
+  <h1>Administrator</h1>
+  <p class="muted">Sign in to update data, retrain models and review results.</p>
+  <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+  <label for="username">Username</label>
+  <input id="username" name="username" autocomplete="username" maxlength="64" required>
+  <label for="password">Password</label>
+  <input id="password" name="password" type="password" autocomplete="current-password" maxlength="128" required>
+  <button class="btn" type="submit"><span>Sign in</span></button>
+</form>
+{% endblock %}

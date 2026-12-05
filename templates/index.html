@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="hero reveal">
+  <p class="eyebrow">Machine learning weather prediction</p>
+  <h1>Know tomorrow’s weather <span class="grad">before it arrives.</span></h1>
+  <p class="lead">Next-day average temperature and chance of rain for six Nigerian cities, learned from daily weather records since 2015.</p>
+</section>
+
+<form id="picker" class="picker glass reveal">
+  <label for="location">Location</label>
+  <select id="location" name="location_id">
+    {% for place in locations %}
+      <option value="{{ place.location_id }}" {% if place.name == 'Makurdi' %}selected{% endif %}>{{ place.name }}</option>
+    {% endfor %}
+  </select>
+  <button class="btn" type="submit"><span>Predict</span></button>
+</form>
+
+{% if not metrics %}
+  <p class="alert glass error">The models have not been trained yet. Run <code>python manage.py setup</code> first.</p>
+{% endif %}
+
+<p id="error" class="alert glass error" role="alert" hidden></p>
+
+<section id="loading" class="grid cards" hidden aria-label="Loading">
+  <div class="glass card skeleton"></div><div class="glass card skeleton"></div><div class="glass card skeleton"></div>
+</section>
+
+<section id="result" hidden aria-live="polite">
+  <div class="result-head">
+    <div>
+      <h2 id="place"></h2>
+      <p id="when" class="muted"></p>
+    </div>
+    <div class="tabs glass" role="group" aria-label="Choose day">
+      <button type="button" data-day="0" aria-pressed="true">Tomorrow</button>
+      <button type="button" data-day="1" aria-pressed="false">Today</button>
+    </div>
+  </div>
+
+  <div class="grid cards">
+    <article class="glass card temp">
+      <h3>Average temperature</h3>
+      <p class="big"><span id="temperature">–</span><sup>°C</sup></p>
+      <p class="muted">Typical error on 2024–2025 test data: ±<span id="mae"></span> °C</p>
+    </article>
+
+    <article class="glass card chance">
+      <h3>Chance of rain</h3>
+      <div class="ring">
+        <svg viewBox="0 0 120 120" aria-hidden="true">
+          <circle cx="60" cy="60" r="50"/><circle id="arc" cx="60" cy="60" r="50" pathLength="100"/>
+        </svg>
+        <p><span id="chance">–</span><small>%</small></p>
+      </div>
+      <p id="verdict" class="verdict"></p>
+    </article>
+
+    <article class="glass card now">
+      <h3>Last completed day</h3>
+      <p class="muted" id="observed-date"></p>
+      <dl>
+        <div><dt>High / low</dt><dd id="o-range"></dd></div>
+        <div><dt>Rainfall</dt><dd id="o-rain"></dd></div>
+        <div><dt>Humidity</dt><dd id="o-humidity"></dd></div>
+        <div><dt>Wind (max)</dt><dd id="o-wind"></dd></div>
+        <div><dt>Pressure</dt><dd id="o-pressure"></dd></div>
+        <div><dt>Cloud cover</dt><dd id="o-cloud"></dd></div>
+      </dl>
+    </article>
+  </div>
+
+  <p id="note" class="note glass"></p>
+
+  <div class="grid charts">
+    <article class="glass card"><h3>Temperature, last 14 days (°C)</h3><div class="chart"><canvas id="temp-chart" role="img" aria-label="Line chart of daily temperature"></canvas></div></article>
+    <article class="glass card"><h3>Rainfall, last 14 days (mm)</h3><div class="chart"><canvas id="rain-chart" role="img" aria-label="Bar chart of daily rainfall"></canvas></div></article>
+  </div>
+</section>
+{% endblock %}
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="{{ url_for('static', filename='js/forecast.js') }}"></script>
+{% endblock %}

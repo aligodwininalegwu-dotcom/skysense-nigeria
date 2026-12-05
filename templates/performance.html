@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% import "_scores.html" as scores %}
+{% block title %}Model performance{% endblock %}
+{% block content %}
+<section class="hero small reveal">
+  <p class="eyebrow">Transparency</p>
+  <h1>How good are the predictions?</h1>
+  <p class="lead">Every model is compared with two simple baselines: <b>persistence</b> (tomorrow is like today) and <b>climatology</b> (what is normal for that date and city).</p>
+</section>
+{% if not metrics %}
+  <p class="alert glass error">The models have not been trained yet.</p>
+{% else %}
+  {% set t = metrics.temperature %}{% set r = metrics.rain %}
+  {% set t_sel = t.results[t.selected].test %}{% set r_sel = r.results[r.selected].test %}
+  {% set t_base = [t.results.Persistence.test.rmse, t.results.Climatology.test.rmse] | min %}
+  {% set r_base = [r.results.Persistence.test.f1, r.results.Climatology.test.f1] | max %}
+  <div class="grid stats reveal">
+    <div class="glass card"><h3>Temperature error (MAE)</h3><p class="mid">{{ '%.2f' % t_sel.mae }} °C</p><p class="muted">{{ t.selected }}</p></div>
+    <div class="glass card"><h3>Rain accuracy</h3><p class="mid">{{ '%.1f' % (r_sel.accuracy * 100) }}%</p><p class="muted">{{ r.selected }}</p></div>
+    <div class="glass card"><h3>Test records</h3><p class="mid">{{ '{:,}'.format(metrics.records.test) }}</p><p class="muted">{{ metrics.periods.test[0] }} to {{ metrics.periods.test[1] }}</p></div>
+  </div>
+
+  <p class="note glass reveal">
+    <b>Honest reading.</b>
+    Temperature: {{ t.selected }} has an RMSE of {{ '%.3f' % t_sel.rmse }} °C against {{ '%.3f' % t_base }} °C for the better baseline, so it
+    {{ 'adds real skill' if t_sel.rmse < t_base else 'does not beat the baseline' }}.
+    Rain: {{ r.selected }} has an F1-score of {{ '%.3f' % r_sel.f1 }} against {{ '%.3f' % r_base }} for the better baseline, so it
+    {% if r_sel.f1 - r_base > 0.01 %}adds real skill.{% elif r_sel.f1 >= r_base - 0.01 %}performs about the same as the baseline; daily tropical rain is hard to predict.{% else %}does not beat the baseline.{% endif %}
+  </p>
+
+  <article class="glass card reveal"><h2>Temperature · test years</h2>{{ scores.table(metrics, 'temperature', 'test') }}</article>
+  <article class="glass card reveal"><h2>Rain · test years</h2>{{ scores.table(metrics, 'rain', 'test') }}</article>
+
+  <div class="grid charts reveal">
+    <article class="glass card">
+      <h2>Rain confusion matrix</h2>
+      <div class="scroll"><table class="matrix">
+        <thead><tr><td></td><th>Predicted dry</th><th>Predicted rain</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Actually dry</th><td class="good">{{ r.confusion.tn }}</td><td>{{ r.confusion.fp }}</td></tr>
+          <tr><th scope="row">Actually rain</th><td>{{ r.confusion.fn }}</td><td class="good">{{ r.confusion.tp }}</td></tr>
+        </tbody>
+      </table></div>
+    </article>
+    <article class="glass card">
+      <h2>By season</h2>
+      <div class="scroll"><table>
+        <thead><tr><th>Months</th><th>Rain days</th><th>Temp. MAE</th><th>Rain F1</th></tr></thead>
+        <tbody>{% for label, g in metrics.by_season.items() %}<tr><th scope="row">{{ label }}</th><td>{{ '%.0f' % (g.rain_days * 100) }}%</td><td>{{ '%.2f' % g.temperature.mae }} °C</td><td>{{ '%.3f' % g.rain.f1 }}</td></tr>{% endfor %}</tbody>
+      </table></div>
+    </article>
+  </div>
+
+  <article class="glass card reveal">
+    <h2>By city</h2>
+    <div class="scroll"><table>
+      <thead><tr><th>City</th><th>Rain days</th><th>Temp. MAE</th><th>Temp. R²</th><th>Rain accuracy</th><th>Rain F1</th></tr></thead>
+      <tbody>{% for city, g in metrics.by_city.items() %}<tr><th scope="row">{{ city }}</th><td>{{ '%.0f' % (g.rain_days * 100) }}%</td><td>{{ '%.2f' % g.temperature.mae }} °C</td><td>{{ '%.3f' % g.temperature.r2 }}</td><td>{{ '%.1f' % (g.rain.accuracy * 100) }}%</td><td>{{ '%.3f' % g.rain.f1 }}</td></tr>{% endfor %}</tbody>
+    </table></div>
+  </article>
+
+  <details class="glass card reveal"><summary>Validation year results (used to choose the models)</summary>
+    <h3>Temperature</h3>{{ scores.table(metrics, 'temperature', 'validation') }}
+    <h3>Rain</h3>{{ scores.table(metrics, 'rain', 'validation') }}
+  </details>
+  <p class="muted">Scores measure agreement with reanalysis estimates, not with rain gauges. Trained {{ metrics.trained_at[:10] }}.</p>
+{% endif %}
+{% endblock %}

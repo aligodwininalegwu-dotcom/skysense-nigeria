@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% import "_scores.html" as scores %}
+{% block title %}Dashboard{% endblock %}
+{% block content %}
+<div class="result-head reveal">
+  <div><p class="eyebrow">Signed in as {{ session.admin }}</p><h1>Dashboard</h1></div>
+  <form method="post" action="{{ url_for('web.logout') }}"><input type="hidden" name="csrf" value="{{ csrf_token() }}"><button class="btn ghost" type="submit"><span>Sign out</span></button></form>
+</div>
+
+<div class="grid stats reveal">
+  <div class="glass card"><h3>Weather records</h3><p class="mid">{{ '{:,}'.format(summary.total) }}</p><p class="muted">{{ summary.first }} to {{ summary.last }}</p></div>
+  <div class="glass card"><h3>Saved predictions</h3><p class="mid">{{ summary.predictions }}</p><p class="muted">One per city, day and model</p></div>
+  <div class="glass card"><h3>Last training</h3><p class="mid">{{ metrics.trained_at[:10] if metrics else 'Never' }}</p><p class="muted">{{ metrics.temperature.selected ~ ' / ' ~ metrics.rain.selected if metrics else '' }}</p></div>
+</div>
+
+<article class="glass card reveal">
+  <h2>Maintenance</h2>
+  <div class="actions">
+    {% for name, label in [('update', 'Update weather data')] + ([] if hosted else [('retrain', 'Retrain models')]) %}
+      <form method="post" action="{{ url_for('web.start_task', name=name) }}">
+        <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+        <button class="btn task" type="submit" {% if status.running %}disabled{% endif %}><span>{{ label }}</span></button>
+      </form>
+    {% endfor %}
+  </div>
+  {% if hosted %}<p class="muted">Models are retrained on the development computer and uploaded with each new release.</p>{% endif %}
+  <p id="status" class="status {{ 'busy' if status.running else ('bad' if not status.ok else '') }}" data-running="{{ 'yes' if status.running else 'no' }}" data-url="{{ url_for('web.task_status') }}" role="status">{{ status.message }}</p>
+</article>
+
+{% if metrics %}
+  <article class="glass card reveal"><h2>Temperature models · test years</h2>{{ scores.table(metrics, 'temperature', 'test') }}</article>
+  <article class="glass card reveal"><h2>Rain models · test years</h2>{{ scores.table(metrics, 'rain', 'test') }}</article>
+{% endif %}
+
+<article class="glass card reveal">
+  <h2>Recent predictions</h2>
+  {% if predictions %}
+    <div class="scroll"><table>
+      <thead><tr><th>City</th><th>For date</th><th>Temperature</th><th>Chance of rain</th><th>Made (UTC)</th></tr></thead>
+      <tbody>{% for p in predictions %}<tr><th scope="row">{{ p.name }}</th><td>{{ p.target_date }}</td><td>{{ '%.1f' % p.predicted_temp }} °C</td><td>{{ '%.0f' % (p.rain_probability * 100) }}%</td><td>{{ p.created_at[:16].replace('T', ' ') }}</td></tr>{% endfor %}</tbody>
+    </table></div>
+  {% else %}<p class="muted">No predictions yet.</p>{% endif %}
+</article>
+{% endblock %}

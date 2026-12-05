@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}About{% endblock %}
+{% block content %}
+<section class="hero small reveal">
+  <p class="eyebrow">The project</p>
+  <h1>Design and implementation of a machine learning-based weather prediction web application</h1>
+</section>
+<div class="grid steps">
+  <article class="glass card reveal"><span class="num">1</span><h3>Collect</h3><p>Daily temperature, rainfall, humidity, pressure, wind and cloud records for Abuja, Enugu, Kano, Lagos, Makurdi and Port Harcourt.</p></article>
+  <article class="glass card reveal"><span class="num">2</span><h3>Prepare</h3><p>Records are cleaned, short gaps are filled, and features are built from the previous three days, seven-day averages, season and location.</p></article>
+  <article class="glass card reveal"><span class="num">3</span><h3>Learn</h3><p>Regression, Random Forest and XGBoost models are trained on 2015–2022, chosen using 2023 and tested on 2024–2025.</p></article>
+  <article class="glass card reveal"><span class="num">4</span><h3>Predict</h3><p>Recent weather is fetched for the chosen city and passed to the selected models.</p></article>
+</div>
+<article class="glass card reveal">
+  <h2>Limitations</h2>
+  <ul>
+    <li>The data are reanalysis estimates, which are weaker for daily rainfall than station measurements.</li>
+    <li>“Tomorrow” relies on today’s values, which the weather service partly estimates until the day ends.</li>
+    <li>Recent values come from a forecast service, which can differ slightly from the historical records used in training.</li>
+    <li>Models apply only to the six listed cities and cannot replace official forecasts or warnings.</li>
+  </ul>
+</article>
+{% endblock %}

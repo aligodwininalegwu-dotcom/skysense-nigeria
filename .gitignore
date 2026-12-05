@@ -1,0 +1,7 @@
+__pycache__/
+.pytest_cache/
+.env
+admin-login.txt
+data/secret_key
+data/weather.db*
+data/models/*.tmp

@@ -1,0 +1,20 @@
+services:
+  - type: web
+    name: skysense-nigeria
+    runtime: python
+    plan: free
+    region: frankfurt
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn wsgi:app --workers 1 --threads 4 --timeout 120 --bind 0.0.0.0:$PORT
+    healthCheckPath: /about
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.10
+      - key: HOSTED
+        value: "1"
+      - key: OMP_NUM_THREADS
+        value: "1"
+      - key: SECRET_KEY
+        generateValue: true
+      - key: ADMIN_PASSWORD
+        sync: false
