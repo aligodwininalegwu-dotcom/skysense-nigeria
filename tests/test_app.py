@@ -150,6 +150,13 @@ def test_login_flow(client):
     assert client.get("/admin").status_code == 200
 
 
+def test_pressing_sign_in_twice_still_lands_on_the_dashboard(client):
+    form = {"csrf": token(client), "username": "tester", "password": "local-test-only"}
+    client.post("/admin/login", data=form)
+    again = client.post("/admin/login", data=form)
+    assert again.status_code == 302 and again.headers["Location"].endswith("/admin")
+
+
 def test_forms_without_token_are_refused(client):
     assert client.post("/admin/task/retrain").status_code == 400
 

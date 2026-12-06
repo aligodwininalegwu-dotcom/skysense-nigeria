@@ -58,3 +58,14 @@ if (status && status.dataset.running === "yes") {
     } catch { status.textContent = "Waiting for the server…"; }
   }, 1500);
 }
+
+// The online server can take a moment, so a form marked "once" ignores further presses.
+document.querySelectorAll("form[data-once]").forEach((form) => {
+  const button = form.querySelector("button[type=submit]"), label = button.textContent.trim();
+  form.addEventListener("submit", (event) => {
+    if (button.disabled) { event.preventDefault(); return; }
+    button.disabled = true;
+    button.firstElementChild.textContent = "Signing in…";
+  });
+  addEventListener("pageshow", () => { button.disabled = false; button.firstElementChild.textContent = label; });
+});

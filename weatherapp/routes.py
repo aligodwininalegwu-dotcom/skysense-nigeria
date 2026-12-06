@@ -32,6 +32,9 @@ def check_csrf():
     if request.method == "POST":
         sent = request.form.get("csrf", "")
         if not sent or not secrets.compare_digest(sent, session.get("csrf", "")):
+            # A second press of "Sign in" arrives after the first has already signed in.
+            if request.endpoint == "web.login" and session.get("admin"):
+                return redirect(url_for("web.admin"))
             abort(400, "The form has expired. Go back, reload the page and try again.")
 
 
