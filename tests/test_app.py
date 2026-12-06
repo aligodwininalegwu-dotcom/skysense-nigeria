@@ -1,4 +1,6 @@
 """Unit, integration and system tests (Section 3.11). Run with:  python -m pytest -q"""
+import json
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -106,6 +108,32 @@ def test_forecast_with_trained_models(client, monkeypatch):
     body = client.get("/api/forecast?location_id=1").get_json()
     assert [d["label"] for d in body["days"]] == ["Tomorrow", "Today"]
     assert all(0 <= d["rain_probability"] <= 100 and 10 < d["temperature"] < 45 for d in body["days"])
+
+
+def test_browser_relayed_weather_is_used_but_not_stored(client, monkeypatch):
+    if not (config.BASE_DIR / "data" / "models" / "bundle.joblib").exists():
+        pytest.skip("models not trained")
+    monkeypatch.setattr(config, "MODEL_DIR", config.BASE_DIR / "data" / "models")
+
+    def busy(*args, **kwargs):
+        raise openmeteo.WeatherServiceError("The weather service answered with error 429.")
+    monkeypatch.setattr(openmeteo, "fetch_recent", busy)
+    refused = client.get("/api/forecast?location_id=1")
+    assert refused.status_code == 502 and refused.get_json()["fallback"].startswith(config.FORECAST_URL)
+
+    frame = sample(21, openmeteo.local_today() - pd.Timedelta(days=20))
+    daily = {name: frame[column].tolist() for column, name in config.VARIABLES.items()}
+    daily["time"] = [str(d.date()) for d in frame.index]
+    csrf = token(client)
+    send = lambda weather: client.post("/api/forecast",
+                                       data={"csrf": csrf, "location_id": 1, "weather": weather})
+    good = send(json.dumps({"daily": daily}))
+    assert good.status_code == 200 and len(good.get_json()["days"]) == 2
+    assert db.record_summary()["predictions"] == 0 and db.record_summary()["total"] == 0
+    daily["time"] = ["2001-01-01"] * 21
+    assert send(json.dumps({"daily": daily})).status_code == 502
+    assert send("not json").status_code == 400
+    assert send("[1]").status_code == 502
 
 
 def test_admin_needs_login(client):

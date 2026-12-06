@@ -1,3 +1,4 @@
+import json
 import secrets
 import time
 from functools import wraps
@@ -48,15 +49,21 @@ def home():
     return render_template("index.html", locations=db.locations(), metrics=train.load_metrics())
 
 
-@bp.get("/api/forecast")
+@bp.route("/api/forecast", methods=["GET", "POST"])
 def api_forecast():
-    location_id = request.args.get("location_id", type=int)
+    location_id = request.values.get("location_id", type=int)
     if location_id is None or db.location(location_id) is None:
         return jsonify(error="Choose a location from the list."), 400
+    supplied = None
+    if request.method == "POST":
+        try:
+            supplied = json.loads(request.form.get("weather", ""))
+        except (ValueError, RecursionError):
+            return jsonify(error="The weather data could not be read."), 400
     try:
-        return jsonify(predict.forecast(location_id))
+        return jsonify(predict.forecast(location_id, supplied))
     except openmeteo.WeatherServiceError as error:
-        return jsonify(error=str(error)), 502
+        return jsonify(error=str(error), fallback=openmeteo.recent_url(db.location(location_id))), 502
     except predict.PredictionError as error:
         return jsonify(error=str(error)), 503
 

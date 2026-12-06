@@ -6,7 +6,7 @@
   <p class="lead">Next-day average temperature and chance of rain for six Nigerian cities, learned from daily weather records since 2015.</p>
 </section>
 
-<form id="picker" class="picker glass reveal">
+<form id="picker" class="picker glass reveal" data-csrf="{{ csrf_token() }}">
   <label for="location">Location</label>
   <select id="location" name="location_id">
     {% for place in locations %}

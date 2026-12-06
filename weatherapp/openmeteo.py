@@ -20,7 +20,7 @@ def local_today():
     return pd.Timestamp(datetime.now(zone).date())
 
 
-def _get(url, params, attempts, timeout):
+def _get(url, params, attempts, timeout, wait_if_busy=True):
     full = f"{url}?{urllib.parse.urlencode(params)}"
     request = urllib.request.Request(full, headers={"User-Agent": "weather-prediction-app"})
     for attempt in range(1, attempts + 1):
@@ -28,7 +28,7 @@ def _get(url, params, attempts, timeout):
             with urllib.request.urlopen(request, timeout=timeout) as response:
                 return json.load(response)
         except urllib.error.HTTPError as error:
-            if error.code != 429 or attempt == attempts:
+            if error.code != 429 or attempt == attempts or not wait_if_busy:
                 raise WeatherServiceError(f"The weather service answered with error {error.code}.") from error
             time.sleep(65)  # the free service limits requests per minute
         except (urllib.error.URLError, TimeoutError, OSError, ValueError) as error:
@@ -69,8 +69,18 @@ def fetch_history(place, start, end):
     return parse_daily(payload), payload.get("elevation")
 
 
+def _recent_params(place, past_days=20):
+    return _params(place, past_days=past_days, forecast_days=1)
+
+
+def recent_url(place):
+    """The address a visitor's browser can use when the server is refused as too busy."""
+    return f"{config.FORECAST_URL}?{urllib.parse.urlencode(_recent_params(place))}"
+
+
 def fetch_recent(place, past_days=20):
     """The last few weeks up to and including today."""
-    payload = _get(config.FORECAST_URL, _params(place, past_days=past_days, forecast_days=1),
-                   attempts=2, timeout=8)
+    # A visitor is waiting, so a "too many requests" answer is not sat out.
+    payload = _get(config.FORECAST_URL, _recent_params(place, past_days),
+                   attempts=2, timeout=8, wait_if_busy=False)
     return parse_daily(payload)

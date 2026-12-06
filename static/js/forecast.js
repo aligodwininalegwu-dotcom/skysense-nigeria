@@ -80,15 +80,30 @@ function render() {
   drawCharts();
 }
 
+// The online server shares its address with many other sites, so the weather service sometimes
+// refuses it. The visitor's browser then collects the same data and passes it to the model.
+async function requestForecast(location) {
+  let response = await fetch(`/api/forecast?location_id=${encodeURIComponent(location)}`);
+  let body = await response.json();
+  if (!response.ok && body.fallback) {
+    const weather = await fetch(body.fallback).catch(() => null);
+    if (weather && weather.ok) {
+      response = await fetch("/api/forecast", { method: "POST", body: new URLSearchParams({
+        location_id: location, csrf: form.dataset.csrf, weather: await weather.text() }) });
+      body = await response.json();
+    }
+  }
+  if (!response.ok) throw new Error(body.error || "The prediction could not be made.");
+  return body;
+}
+
 async function load() {
   const id = ++request;
   $("error").hidden = true; $("result").hidden = true; $("loading").hidden = false;
   button.disabled = true;
   window.sky.rain(0);
   try {
-    const response = await fetch(`/api/forecast?location_id=${encodeURIComponent($("location").value)}`);
-    const body = await response.json();
-    if (!response.ok) throw new Error(body.error || "The prediction could not be made.");
+    const body = await requestForecast($("location").value);
     if (id !== request) return;
     data = body; shown = 0; render();
   } catch (error) {

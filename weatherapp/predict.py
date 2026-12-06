@@ -9,7 +9,7 @@ import config
 from . import db, openmeteo
 from .features import build_features
 
-CACHE_SECONDS = 600
+CACHE_SECONDS = 3600
 _cache, _model = {}, {"mtime": None, "bundle": None}
 _lock = threading.Lock()
 
@@ -39,6 +39,16 @@ def recent_weather(place):
     return frame
 
 
+def supplied_weather(payload):
+    """Check weather data relayed by a visitor's browser before it is used."""
+    frame = openmeteo.parse_daily(payload).sort_index()
+    today = openmeteo.local_today()
+    if (not 8 <= len(frame) <= 31 or frame.index.tz is not None or frame.index.has_duplicates
+            or frame.index.min() < today - pd.Timedelta(days=31) or frame.index.max() > today):
+        raise openmeteo.WeatherServiceError("The weather service returned unexpected data.")
+    return frame
+
+
 def predict_day(bundle, features, base_day):
     if base_day not in features.index or features.loc[base_day].isna().any():
         raise PredictionError("Recent weather data for this location is incomplete. Try again later.")
@@ -48,13 +58,14 @@ def predict_day(bundle, features, base_day):
     return temperature, rain
 
 
-def forecast(location_id):
+def forecast(location_id, supplied=None):
+    """`supplied` is browser-relayed data: used for that visitor only, never stored or cached."""
     place = db.location(location_id)
     if place is None:
         raise PredictionError("Unknown location.")
     bundle = load_bundle()
     metrics = bundle["metrics"]
-    recent = recent_weather(place)
+    recent = recent_weather(place) if supplied is None else supplied_weather(supplied)
     today = openmeteo.local_today()
     features = build_features(recent, place)
 
@@ -68,11 +79,13 @@ def forecast(location_id):
         days.append({"label": label, "date": str(target.date()), "temperature": round(temperature, 1),
                      "rain_probability": round(rain * 100), "rain_expected": rain >= 0.5,
                      "provisional": provisional})
-        db.save_prediction(location_id, metrics["temperature"]["model_id"], metrics["rain"]["model_id"],
-                           str(target.date()), temperature, rain)
+        if supplied is None:
+            db.save_prediction(location_id, metrics["temperature"]["model_id"], metrics["rain"]["model_id"],
+                               str(target.date()), temperature, rain)
 
     completed = recent[recent.index < today].dropna(how="all")
-    db.save_records(location_id, completed, source="recent")
+    if supplied is None:
+        db.save_records(location_id, completed, source="recent")
     last = completed.iloc[-1]
     history = completed.tail(14)
 
