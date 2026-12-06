@@ -41,6 +41,8 @@ CREATE TABLE IF NOT EXISTS prediction (
     rain_model_id    INTEGER REFERENCES model_info(model_id),
     target_date      TEXT NOT NULL,
     predicted_temp   REAL NOT NULL,
+    predicted_high   REAL,
+    predicted_low    REAL,
     rain_probability REAL NOT NULL,
     created_at       TEXT NOT NULL
 );
@@ -73,6 +75,10 @@ def connect():
 def init_db():
     with connect() as c:
         c.executescript(SCHEMA)
+        present = {r["name"] for r in c.execute("PRAGMA table_info(prediction)")}
+        for column in ("predicted_high", "predicted_low"):     # databases made by earlier versions
+            if column not in present:
+                c.execute(f"ALTER TABLE prediction ADD COLUMN {column} REAL")
         c.executemany(
             "INSERT OR IGNORE INTO location (name, latitude, longitude) VALUES (?, ?, ?)",
             config.CITIES,
@@ -151,7 +157,8 @@ def save_model_info(entries, trained_at):
     return selected
 
 
-def save_prediction(location_id, model_id, rain_model_id, target_date, temp, rain_probability):
+def save_prediction(location_id, model_id, rain_model_id, target_date, temp, rain_probability,
+                    high=None, low=None):
     """One row per location, date and model pair; a repeat request refreshes it."""
     with connect() as c:
         c.execute(
@@ -161,8 +168,9 @@ def save_prediction(location_id, model_id, rain_model_id, target_date, temp, rai
         )
         c.execute(
             "INSERT INTO prediction (location_id, model_id, rain_model_id, target_date, "
-            "predicted_temp, rain_probability, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
-            (location_id, model_id, rain_model_id, target_date, temp, rain_probability, now()),
+            "predicted_temp, rain_probability, created_at, predicted_high, predicted_low) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (location_id, model_id, rain_model_id, target_date, temp, rain_probability, now(), high, low),
         )
 
 

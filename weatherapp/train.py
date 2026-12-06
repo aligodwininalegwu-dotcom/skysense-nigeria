@@ -23,6 +23,10 @@ from .features import FEATURES, build_dataset
 
 METRICS_PATH = config.MODEL_DIR / "metrics.json"
 BASELINES = ("Persistence", "Climatology")
+# task -> (column to predict, the persistence guess for it)
+TEMPERATURES = {"temperature": ("target_temp", "persist_temp"), "high": ("target_max", "persist_max"),
+                "low": ("target_min", "persist_min")}
+LABELS = {"temperature": "average temperature", "high": "day high", "low": "night low", "rain": "rain"}
 
 
 def candidates():
@@ -95,7 +99,7 @@ def fit_task(name, grid, splits, target, score, better, progress):
     results, models = {}, {}
     train, valid, test = splits["train"], splits["valid"], splits["test"]
     for algorithm, options in grid.items():
-        progress(f"Training {algorithm} for {name}")
+        progress(f"Training {algorithm} for {LABELS[name]}")
         best = None
         for params, make in options:
             model = make().fit(train[FEATURES], train[target].astype(int if name == "rain" else float))
@@ -123,24 +127,28 @@ def train_all(progress=print):
     train, valid, test = splits["train"], splits["valid"], splits["test"]
 
     regression, classification = candidates()
-    temp_results, temp_models = fit_task(
-        "temperature", regression, splits, "target_temp", temperature_scores,
-        lambda s: -s["rmse"], progress)
-    rain_results, rain_models = fit_task(
+    results, models, best = {}, {}, {}
+    for task, (target, _) in TEMPERATURES.items():
+        results[task], models[task] = fit_task(
+            task, regression, splits, target, temperature_scores, lambda s: -s["rmse"], progress)
+    results["rain"], models["rain"] = fit_task(
         "rain", classification, splits, "target_rain", rain_scores, lambda s: s["f1"], progress)
 
     progress("Scoring the baselines")
     for key, part in (("validation", valid), ("test", test)):
-        persistence = temperature_scores(part["target_temp"], part["persist_temp"])
-        normal = temperature_scores(part["target_temp"], climatology(train, part, "target_temp"))
-        temp_results.setdefault("Persistence", {})[key] = persistence
-        temp_results.setdefault("Climatology", {})[key] = normal
-        rain_results.setdefault("Persistence", {})[key] = rain_scores(part["target_rain"], part["persist_rain"])
+        for task, (target, persist) in TEMPERATURES.items():
+            results[task].setdefault("Persistence", {})[key] = temperature_scores(part[target], part[persist])
+            results[task].setdefault("Climatology", {})[key] = temperature_scores(
+                part[target], climatology(train, part, target))
+        results["rain"].setdefault("Persistence", {})[key] = rain_scores(part["target_rain"], part["persist_rain"])
         wet = (climatology(train, part, "target_rain") >= 0.5).astype(int)
-        rain_results.setdefault("Climatology", {})[key] = rain_scores(part["target_rain"], wet)
+        results["rain"].setdefault("Climatology", {})[key] = rain_scores(part["target_rain"], wet)
 
-    best_temp = min(temp_models, key=lambda a: temp_results[a]["validation"]["rmse"])
-    best_rain = max(rain_models, key=lambda a: rain_results[a]["validation"]["f1"])
+    for task in TEMPERATURES:
+        best[task] = min(models[task], key=lambda a: results[task][a]["validation"]["rmse"])
+    best["rain"] = max(models["rain"], key=lambda a: results["rain"][a]["validation"]["f1"])
+    best_temp, best_rain = best["temperature"], best["rain"]
+    temp_models, rain_models = models["temperature"], models["rain"]
 
     progress("Analysing results by city and season")
     temp_pred = temp_models[best_temp].predict(test[FEATURES])
@@ -162,9 +170,7 @@ def train_all(progress=print):
 
     tn, fp, fn, tp = confusion_matrix(test["target_rain"], rain_pred, labels=[0, 1]).ravel()
     trained_at = db.now()
-    entries = [(a, task, r, a == best) for task, results, best in
-               (("temperature", temp_results, best_temp), ("rain", rain_results, best_rain))
-               for a, r in results.items()]
+    entries = [(a, task, r, a == best[task]) for task in results for a, r in results[task].items()]
     ids = db.save_model_info(entries, trained_at)
 
     metrics = {
@@ -173,15 +179,14 @@ def train_all(progress=print):
         "periods": {key: [str(part["target_date"].min().date()), str(part["target_date"].max().date())]
                     for key, part in splits.items()},
         "features": len(FEATURES),
-        "temperature": {"selected": best_temp, "model_id": ids["temperature"], "results": temp_results},
-        "rain": {"selected": best_rain, "model_id": ids["rain"], "results": rain_results,
-                 "confusion": {"tn": int(tn), "fp": int(fp), "fn": int(fn), "tp": int(tp)}},
+        **{task: {"selected": best[task], "model_id": ids[task], "results": results[task]} for task in results},
         **breakdown,
     }
+    metrics["rain"]["confusion"] = {"tn": int(tn), "fp": int(fp), "fn": int(fn), "tp": int(tp)}
 
     progress("Saving the models")
     config.MODEL_DIR.mkdir(parents=True, exist_ok=True)
-    bundle = {"temperature": temp_models[best_temp], "rain": rain_models[best_rain],
+    bundle = {**{task: models[task][best[task]] for task in results},
               "features": FEATURES, "metrics": metrics}
     # Write beside the live file, then swap, so predictions never see half a model.
     draft = config.MODEL_DIR / "bundle.joblib.tmp"

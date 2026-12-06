@@ -86,9 +86,13 @@ def build_dataset(frame, place):
     table["target_temp"] = observed["temp_mean"].shift(-1)
     next_rain = observed["rainfall"].shift(-1)
     table["target_rain"] = (next_rain >= config.RAIN_THRESHOLD_MM).astype(float).where(next_rain.notna())
+    table["target_max"] = observed["temp_max"].shift(-1)
+    table["target_min"] = observed["temp_min"].shift(-1)
     table["persist_temp"] = observed["temp_mean"]
+    table["persist_max"] = observed["temp_max"]
+    table["persist_min"] = observed["temp_min"]
     table["persist_rain"] = (observed["rainfall"] >= config.RAIN_THRESHOLD_MM).astype(int)
     table["city"] = place["name"]
-    table = table.dropna(subset=FEATURES + ["target_temp", "target_rain"]).reset_index(drop=True)
+    table = table.dropna(subset=FEATURES + ["target_temp", "target_max", "target_min", "target_rain"]).reset_index(drop=True)
     table["partition"] = partition_of(pd.DatetimeIndex(table["target_date"])).to_numpy()
     return table

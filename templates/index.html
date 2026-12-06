@@ -3,7 +3,7 @@
 <section class="hero reveal">
   <p class="eyebrow">Machine learning weather prediction</p>
   <h1>Know tomorrow’s weather <span class="grad">before it arrives.</span></h1>
-  <p class="lead">Next-day average temperature and chance of rain for six Nigerian cities, learned from daily weather records since 2015.</p>
+  <p class="lead">Next-day high, low and average temperature, and the chance of rain, for six Nigerian cities, learned from daily weather records since 2015.</p>
 </section>
 
 <form id="picker" class="picker glass reveal" data-csrf="{{ csrf_token() }}">
@@ -42,7 +42,11 @@
     <article class="glass card temp">
       <h3>Average temperature</h3>
       <p class="big"><span id="temperature">–</span><sup>°C</sup></p>
-      <p class="muted">Typical error on 2024–2025 test data: ±<span id="mae"></span> °C</p>
+      <dl class="range">
+        <div><dt>☀️ Day high</dt><dd><span id="high">–</span>°</dd></div>
+        <div><dt>🌙 Night low</dt><dd><span id="low">–</span>°</dd></div>
+      </dl>
+      <p class="muted">Typical error of the average on 2024–2025 test data: ±<span id="mae"></span> °C</p>
     </article>
 
     <article class="glass card chance">
@@ -69,6 +73,15 @@
       </dl>
     </article>
   </div>
+
+  <article id="compare" class="glass card">
+    <h2>Our models beside the weather forecast</h2>
+    <div class="scroll"><table>
+      <thead><tr><th scope="col">For this day</th><th scope="col">Our models</th><th scope="col">Open-Meteo forecast</th><th scope="col">Gap</th></tr></thead>
+      <tbody id="compare-rows"></tbody>
+    </table></div>
+    <p class="muted">The forecast is Open-Meteo’s own and is shown only for comparison; our models never see it. Rain chances are defined differently: ours is for at least 1 mm in the day, the forecast’s is the highest chance of any rain.</p>
+  </article>
 
   <p id="note" class="note glass"></p>
 

@@ -1,6 +1,6 @@
 # SkySense Nigeria
 
-Machine learning-based next-day weather prediction web application (average temperature and chance of rain) for Abuja, Enugu, Kano, Lagos, Makurdi and Port Harcourt.
+Machine learning-based next-day weather prediction web application (day high, night low and average temperature, and chance of rain, shown beside the Open-Meteo forecast) for Abuja, Enugu, Kano, Lagos, Makurdi and Port Harcourt.
 
 ## Start it
 Double-click **START APP.bat**, then use http://127.0.0.1:5070 (it opens automatically; refresh if it opens too early). Keep the black window open. An internet connection is needed for predictions and charts.

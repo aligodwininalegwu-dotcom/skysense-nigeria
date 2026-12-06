@@ -43,8 +43,8 @@ def supplied_weather(payload):
     """Check weather data relayed by a visitor's browser before it is used."""
     frame = openmeteo.parse_daily(payload).sort_index()
     today = openmeteo.local_today()
-    if (not 8 <= len(frame) <= 31 or frame.index.tz is not None or frame.index.has_duplicates
-            or frame.index.min() < today - pd.Timedelta(days=31) or frame.index.max() > today):
+    if (not 8 <= len(frame) <= 32 or frame.index.tz is not None or frame.index.has_duplicates
+            or frame.index.min() < today - pd.Timedelta(days=31) or frame.index.max() > today + pd.Timedelta(days=1)):
         raise openmeteo.WeatherServiceError("The weather service returned unexpected data.")
     return frame
 
@@ -53,9 +53,23 @@ def predict_day(bundle, features, base_day):
     if base_day not in features.index or features.loc[base_day].isna().any():
         raise PredictionError("Recent weather data for this location is incomplete. Try again later.")
     row = features.loc[[base_day], bundle["features"]]
-    temperature = float(bundle["temperature"].predict(row)[0])
+    temperature, high, low = (float(bundle[k].predict(row)[0]) for k in ("temperature", "high", "low"))
     rain = float(bundle["rain"].predict_proba(row)[0, 1])
-    return temperature, rain
+    return temperature, high, low, rain
+
+
+def _number(value):
+    return None if pd.isna(value) else round(float(value), 1)
+
+
+def service_forecast(frame, day):
+    """The weather service's own forecast for a day, shown beside the models for comparison."""
+    if day not in frame.index or pd.isna(frame.loc[day, "temp_mean"]):
+        return None
+    row = frame.loc[day]
+    return {"temperature": _number(row["temp_mean"]), "high": _number(row["temp_max"]),
+            "low": _number(row["temp_min"]), "rainfall": _number(row["rainfall"]),
+            "rain_chance": _number(row.get("rain_chance", float("nan")))}
 
 
 def forecast(location_id, supplied=None):
@@ -67,21 +81,23 @@ def forecast(location_id, supplied=None):
     metrics = bundle["metrics"]
     recent = recent_weather(place) if supplied is None else supplied_weather(supplied)
     today = openmeteo.local_today()
-    features = build_features(recent, place)
+    # The models never see the forecast rows: only days up to today.
+    features = build_features(recent[recent.index <= today], place)
 
     days = []
     # Tomorrow uses today's values, which are still partly estimated by the weather service.
     # Today uses only completed days.
     for label, base, provisional in (("Tomorrow", today, True),
                                      ("Today", today - pd.Timedelta(days=1), False)):
-        temperature, rain = predict_day(bundle, features, base)
+        temperature, high, low, rain = predict_day(bundle, features, base)
         target = base + pd.Timedelta(days=1)
         days.append({"label": label, "date": str(target.date()), "temperature": round(temperature, 1),
+                     "high": round(high, 1), "low": round(low, 1), "forecast": service_forecast(recent, target),
                      "rain_probability": round(rain * 100), "rain_expected": rain >= 0.5,
                      "provisional": provisional})
         if supplied is None:
             db.save_prediction(location_id, metrics["temperature"]["model_id"], metrics["rain"]["model_id"],
-                               str(target.date()), temperature, rain)
+                               str(target.date()), temperature, rain, high, low)
 
     completed = recent[recent.index < today].dropna(how="all")
     if supplied is None:
@@ -89,17 +105,14 @@ def forecast(location_id, supplied=None):
     last = completed.iloc[-1]
     history = completed.tail(14)
 
-    def clean(value):
-        return None if pd.isna(value) else round(float(value), 1)
-
     temp, rain = metrics["temperature"], metrics["rain"]
     return {
         "location": {k: place[k] for k in ("location_id", "name", "latitude", "longitude", "elevation")},
         "days": days,
         "observed": {"date": str(completed.index[-1].date()),
-                     **{c: clean(last[c]) for c in config.VARIABLES}},
+                     **{c: _number(last[c]) for c in config.VARIABLES}},
         "history": {"dates": [str(d.date()) for d in history.index],
-                    **{c: [clean(v) for v in history[c]]
+                    **{c: [_number(v) for v in history[c]]
                        for c in ("temp_max", "temp_mean", "temp_min", "rainfall")}},
         "models": {"temperature": temp["selected"], "rain": rain["selected"],
                    "mae": round(temp["results"][temp["selected"]]["test"]["mae"], 2),

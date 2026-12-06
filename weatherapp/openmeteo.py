@@ -49,7 +49,15 @@ def parse_daily(payload):
     except (KeyError, TypeError, ValueError) as error:
         raise WeatherServiceError("The weather service returned unexpected data.") from error
     frame.index.name = "date"
-    return frame.astype(float)
+    if "precipitation_probability_max" in daily:     # only the forecast service sends this
+        try:
+            frame["rain_chance"] = daily["precipitation_probability_max"]
+        except (TypeError, ValueError) as error:
+            raise WeatherServiceError("The weather service returned unexpected data.") from error
+    try:
+        return frame.astype(float)
+    except (TypeError, ValueError) as error:
+        raise WeatherServiceError("The weather service returned unexpected data.") from error
 
 
 def _params(place, **extra):
@@ -70,7 +78,9 @@ def fetch_history(place, start, end):
 
 
 def _recent_params(place, past_days=20):
-    return _params(place, past_days=past_days, forecast_days=1)
+    params = _params(place, past_days=past_days, forecast_days=2)     # today and tomorrow
+    params["daily"] += ",precipitation_probability_max"
+    return params
 
 
 def recent_url(place):
@@ -79,7 +89,7 @@ def recent_url(place):
 
 
 def fetch_recent(place, past_days=20):
-    """The last few weeks up to and including today."""
+    """The last few weeks, with the service's own forecast for today and tomorrow."""
     # A visitor is waiting, so a "too many requests" answer is not sat out.
     payload = _get(config.FORECAST_URL, _recent_params(place, past_days),
                    attempts=2, timeout=8, wait_if_busy=False)

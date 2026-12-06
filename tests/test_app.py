@@ -108,6 +108,24 @@ def test_forecast_with_trained_models(client, monkeypatch):
     body = client.get("/api/forecast?location_id=1").get_json()
     assert [d["label"] for d in body["days"]] == ["Tomorrow", "Today"]
     assert all(0 <= d["rain_probability"] <= 100 and 10 < d["temperature"] < 45 for d in body["days"])
+    assert all(d["low"] < d["temperature"] < d["high"] for d in body["days"])
+
+
+def test_service_forecast_is_compared_but_never_fed_to_the_models(client, monkeypatch):
+    if not (config.BASE_DIR / "data" / "models" / "bundle.joblib").exists():
+        pytest.skip("models not trained")
+    monkeypatch.setattr(config, "MODEL_DIR", config.BASE_DIR / "data" / "models")
+    today = openmeteo.local_today()
+    frame = sample(22, today - pd.Timedelta(days=20))     # ends tomorrow
+    monkeypatch.setattr(openmeteo, "fetch_recent", lambda place: frame)
+    monkeypatch.setattr(db, "save_prediction", lambda *args: None)
+    first = client.get("/api/forecast?location_id=1").get_json()["days"]
+    assert first[0]["forecast"]["high"] == 33.0 and first[1]["forecast"]["low"] == 23.0
+    frame.iloc[-1] = [45.0, 30.0, 38.0, 80.0, 95.0, 990.0, 40.0, 100.0]
+    predict._cache.clear()
+    second = client.get("/api/forecast?location_id=1").get_json()["days"]
+    keys = ("temperature", "high", "low", "rain_probability")
+    assert [[d[k] for k in keys] for d in first] == [[d[k] for k in keys] for d in second]
 
 
 def test_browser_relayed_weather_is_used_but_not_stored(client, monkeypatch):

@@ -28,7 +28,9 @@
 </article>
 
 {% if metrics %}
-  <article class="glass card reveal"><h2>Temperature models · test years</h2>{{ scores.table(metrics, 'temperature', 'test') }}</article>
+  {% for task, title in [('temperature', 'Average temperature'), ('high', 'Day high'), ('low', 'Night low')] %}
+    <article class="glass card reveal"><h2>{{ title }} models · test years</h2>{{ scores.table(metrics, task, 'test') }}</article>
+  {% endfor %}
   <article class="glass card reveal"><h2>Rain models · test years</h2>{{ scores.table(metrics, 'rain', 'test') }}</article>
 {% endif %}
 
@@ -36,8 +38,8 @@
   <h2>Recent predictions</h2>
   {% if predictions %}
     <div class="scroll"><table>
-      <thead><tr><th>City</th><th>For date</th><th>Temperature</th><th>Chance of rain</th><th>Made (UTC)</th></tr></thead>
-      <tbody>{% for p in predictions %}<tr><th scope="row">{{ p.name }}</th><td>{{ p.target_date }}</td><td>{{ '%.1f' % p.predicted_temp }} °C</td><td>{{ '%.0f' % (p.rain_probability * 100) }}%</td><td>{{ p.created_at[:16].replace('T', ' ') }}</td></tr>{% endfor %}</tbody>
+      <thead><tr><th>City</th><th>For date</th><th>Average</th><th>High / low</th><th>Chance of rain</th><th>Made (UTC)</th></tr></thead>
+      <tbody>{% for p in predictions %}<tr><th scope="row">{{ p.name }}</th><td>{{ p.target_date }}</td><td>{{ '%.1f' % p.predicted_temp }} °C</td><td>{{ '%.1f / %.1f' % (p.predicted_high, p.predicted_low) if p.predicted_high is not none else '–' }}</td><td>{{ '%.0f' % (p.rain_probability * 100) }}%</td><td>{{ p.created_at[:16].replace('T', ' ') }}</td></tr>{% endfor %}</tbody>
     </table></div>
   {% else %}<p class="muted">No predictions yet.</p>{% endif %}
 </article>

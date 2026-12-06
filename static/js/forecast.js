@@ -21,12 +21,35 @@ function count(element, target, decimals) {
   requestAnimationFrame(step);
 }
 
+function showComparison(day) {
+  const real = day.forecast;
+  $("compare").hidden = !real;
+  if (!real) return;
+  const rows = [["Day high", day.high, real.high, "°C", 1], ["Average", day.temperature, real.temperature, "°C", 1],
+    ["Night low", day.low, real.low, "°C", 1], ["Chance of rain", day.rain_probability, real.rain_chance, "%", 0]];
+  $("compare-rows").replaceChildren(...rows.map(([label, ours, theirs, unit, places]) => {
+    const row = document.createElement("tr");
+    const text = (v) => (v === null ? "not available" : `${v.toFixed(places)}${unit === "%" ? "%" : " °C"}`);
+    const gap = theirs === null ? "–" : `${Math.abs(ours - theirs).toFixed(places)}${unit === "%" ? " points" : " °C"}`;
+    [label, text(ours), text(theirs), gap].forEach((value, i) => {
+      const cell = document.createElement(i ? "td" : "th");
+      if (!i) cell.scope = "row";
+      cell.textContent = value;
+      row.append(cell);
+    });
+    return row;
+  }));
+}
+
 function showDay(index) {
   shown = index;
   const day = data.days[index];
   $("when").textContent = `Prediction for ${nice(day.date)}`;
   count($("temperature"), day.temperature, 1);
   count($("chance"), day.rain_probability, 0);
+  $("high").textContent = day.high.toFixed(1);
+  $("low").textContent = day.low.toFixed(1);
+  showComparison(day);
   $("arc").style.strokeDashoffset = 100 - day.rain_probability;
   $("verdict").textContent = day.rain_expected ? "☔ Rain is likely" : "☀️ Rain is unlikely";
   $("note").textContent = (day.provisional

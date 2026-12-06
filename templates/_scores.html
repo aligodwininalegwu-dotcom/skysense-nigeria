@@ -1,11 +1,11 @@
 {% macro table(metrics, task, split) %}
-  {% set columns = [('mae', 'MAE (°C)'), ('rmse', 'RMSE (°C)'), ('r2', 'R²')] if task == 'temperature'
+  {% set columns = [('mae', 'MAE (°C)'), ('rmse', 'RMSE (°C)'), ('r2', 'R²')] if task != 'rain'
        else [('accuracy', 'Accuracy'), ('precision', 'Precision'), ('recall', 'Recall'), ('f1', 'F1-score')] %}
   <div class="scroll">
     <table>
       <thead><tr><th scope="col">Model</th>{% for key, label in columns %}<th scope="col">{{ label }}</th>{% endfor %}</tr></thead>
       <tbody>
-        {% for name in (['Linear Regression'] if task == 'temperature' else ['Logistic Regression']) + ['Random Forest', 'XGBoost', 'Persistence', 'Climatology'] %}
+        {% for name in (['Linear Regression'] if task != 'rain' else ['Logistic Regression']) + ['Random Forest', 'XGBoost', 'Persistence', 'Climatology'] %}
           <tr {% if name == metrics[task].selected %}class="picked"{% endif %}>
             <th scope="row">{{ name }}
               {% if name == metrics[task].selected %}<span class="tag">selected</span>{% endif %}

@@ -86,6 +86,13 @@ option { color: #0f1a3a; background: #fff; }
 .big { font-size: clamp(4rem, 8vw, 6rem); font-weight: 200; line-height: 1; letter-spacing: -.04em; font-variant-numeric: tabular-nums; }
 .big sup { font-size: .3em; color: var(--warm); margin-left: .2rem; vertical-align: 1.9em; }
 .mid { font-size: 2rem; font-weight: 300; }
+.range { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; margin: .8rem 0; }
+.range div { padding: .55rem .8rem; border: 1px solid var(--line); border-radius: 14px; background: var(--glass); }
+.range dt { font-size: .78rem; color: var(--muted); }
+.range dd { font-size: 1.5rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+#compare th[scope="row"] { font-weight: 600; }
+#compare th, #compare td { white-space: normal; }
+@media (max-width: 640px) { #compare th, #compare td { padding: .5rem .3rem; font-size: .8rem; letter-spacing: 0; overflow-wrap: anywhere; } #compare thead th { font-size: .66rem; } }
 .chance { text-align: center; }
 .ring { position: relative; width: 160px; margin: .2rem auto; }
 .ring svg { width: 100%; transform: rotate(-90deg); }
